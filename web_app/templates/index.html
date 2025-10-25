@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube View Predictor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #ff0000;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+        }
+        .tab {
+            padding: 10px 20px;
+            background-color: #e0e0e0;
+            cursor: pointer;
+            border-radius: 5px 5px 0 0;
+            margin-right: 5px;
+        }
+        .tab.active {
+            background-color: #ff0000;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+            min-height: 150px;
+        }
+        button {
+            background-color: #ff0000;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #cc0000;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .loading {
+            text-align: center;
+            display: none;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #ff0000;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .info {
+            background-color: #e2e3e5;
+            border: 1px solid #d6d8db;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        .info h3 {
+            margin-top: 0;
+        }
+        .bulk-results {
+            margin-top: 20px;
+        }
+        .bulk-result-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .bulk-result-item:last-child {
+            border-bottom: none;
+        }
+        .prediction-details {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .detail-card {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px;
+            min-width: 150px;
+            text-align: center;
+        }
+        .detail-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .detail-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #ff0000;
+        }
+        .explanation-section {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            text-align: left;
+        }
+        .explanation-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        #explanationText {
+            line-height: 1.8;
+            color: #333;
+        }
+        .analytics-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .chart-container {
+            flex: 1;
+            min-width: 300px;
+        }
+        .stats-container {
+            flex: 1;
+            min-width: 300px;
+        }
+        .stat-card {
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff0000;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        .percentile-good {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .percentile-average {
+            color: #ffc107;
+            font-weight: bold;
+        }
+        .percentile-low {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .model-comparison {
+            margin-top: 20px;
+        }
+        .auto-analytics {
+            background-color: #e9f7ef;
+            border: 1px solid #d4edda;
+            border-radius: 5px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .auto-analytics h3 {
+            margin-top: 0;
+            color: #155724;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>YouTube Video View Predictor</h1>
+        
+        <div class="tabs">
+            <div class="tab active" data-tab="single">Single Video</div>
+            <div class="tab" data-tab="bulk">Bulk Processing</div>
+            <div class="tab" data-tab="analytics">Analytics</div>
+        </div>
+        
+        <!-- Single Video Tab -->
+        <div class="tab-content active" id="single-tab">
+            <div class="form-group">
+                <label for="videoTitle">Enter YouTube Video Title:</label>
+                <input type="text" id="videoTitle" placeholder="e.g., How to Learn Python in 30 Days" />
+            </div>
+            
+            <button id="predictBtn">Predict Views</button>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analyzing your video title...</p>
+            </div>
+            
+            <div class="result success" id="resultSuccess">
+                <h2>Prediction Result</h2>
+                <p>Your video titled "<span id="resultTitle"></span>" is predicted to get approximately</p>
+                <h3><span id="viewCount"></span> views</h3>
+                
+                <div class="prediction-details">
+                    <div class="detail-card">
+                        <div class="detail-label">Confidence Level</div>
+                        <div class="detail-value" id="confidenceLevel">-</div>
+                    </div>
+                    <div class="detail-card">
+                        <div class="detail-label">Performance Percentile</div>
+                        <div class="detail-value" id="percentileValue">-</div>
+                    </div>
+                    <div class="detail-card">
+                        <div class="detail-label">Key Words Found</div>
+                        <div class="detail-value" id="keyWordsCount">-</div>
+                    </div>
+                </div>
+                
+                <div class="explanation-section" id="explanationSection">
+                    <h3>Detailed Analysis</h3>
+                    <div id="explanationText"></div>
+                </div>
+            </div>
+            
+            <div class="result error" id="resultError">
+                <h2>Error</h2>
+                <p id="errorMessage"></p>
+            </div>
+            
+            <!-- Automatic Analytics Section -->
+            <div class="auto-analytics" id="autoAnalytics">
+                <h3>Model Performance Overview</h3>
+                <div class="analytics-container">
+                    <div class="stats-container">
+                        <div class="stat-card">
+                            <div class="stat-value" id="autoModelName">-</div>
+                            <div class="stat-label">Best Model</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="autoRmseValue">-</div>
+                            <div class="stat-label">RMSE</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="autoR2Value">-</div>
+                            <div class="stat-label">R² Score</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="model-comparison">
+                    <h4>All Models Comparison</h4>
+                    <table id="autoModelComparisonTable">
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>RMSE</th>
+                                <th>R² Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bulk Processing Tab -->
+        <div class="tab-content" id="bulk-tab">
+            <div class="form-group">
+                <label for="bulkTitles">Enter YouTube Video Titles (one per line):</label>
+                <textarea id="bulkTitles" placeholder="e.g.,
+How to Learn Python in 30 Days
+Amazing Cat Videos Compilation
+Top 10 Travel Destinations 2024
+Cooking Recipes for Beginners"></textarea>
+            </div>
+            
+            <button id="predictBulkBtn">Predict Views for All Videos</button>
+            
+            <div class="loading" id="bulkLoading">
+                <div class="spinner"></div>
+                <p>Analyzing your video titles...</p>
+            </div>
+            
+            <div class="result error" id="bulkResultError">
+                <h2>Error</h2>
+                <p id="bulkErrorMessage"></p>
+            </div>
+            
+            <div class="bulk-results" id="bulkResults"></div>
+        </div>
+        
+        <!-- Analytics Tab -->
+        <div class="tab-content" id="analytics-tab">
+            <div class="loading" id="analyticsLoading">
+                <div class="spinner"></div>
+                <p>Loading analytics data...</p>
+            </div>
+            
+            <div class="result error" id="analyticsError">
+                <h2>Error</h2>
+                <p id="analyticsErrorMessage"></p>
+            </div>
+            
+            <div id="analyticsContent">
+                <div class="analytics-container">
+                    <div class="stats-container">
+                        <div class="stat-card">
+                            <div class="stat-value" id="modelName">-</div>
+                            <div class="stat-label">Best Model</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="rmseValue">-</div>
+                            <div class="stat-label">RMSE</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="r2Value">-</div>
+                            <div class="stat-label">R² Score</div>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="model-comparison">
+                    <h3>Model Comparison</h3>
+                    <table id="modelComparisonTable">
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>RMSE</th>
+                                <th>R² Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="info">
+            <h3>About This Tool</h3>
+            <p>This predictor uses machine learning algorithms trained on YouTube trending video data to estimate how many views a video might receive based solely on its title.</p>
+            <p><strong>Note:</strong> This is a simplified model for demonstration purposes. Real-world view counts depend on many factors beyond just the title.</p>
+        </div>
+    </div>
+
+    <script>
+        // Load analytics automatically when page loads
+        window.addEventListener('DOMContentLoaded', async function() {
+            await loadAutoAnalytics();
+        });
+        
+        // Tab switching functionality
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Remove active class from all tabs and content
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                // Add active class to clicked tab
+                tab.classList.add('active');
+                
+                // Show corresponding content
+                const tabName = tab.getAttribute('data-tab');
+                document.getElementById(`${tabName}-tab`).classList.add('active');
+                
+                // Load analytics data when analytics tab is clicked
+                if (tabName === 'analytics') {
+                    loadAnalytics();
+                }
+            });
+        });
+        
+        // Single prediction
+        document.getElementById('predictBtn').addEventListener('click', async function() {
+            const title = document.getElementById('videoTitle').value.trim();
+            
+            if (!title) {
+                showError('Please enter a video title');
+                return;
+            }
+            
+            // Show loading, hide results
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultSuccess').style.display = 'none';
+            document.getElementById('resultError').style.display = 'none';
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ title: title })
+                });
+                
+                const data = await response.json();
+                
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showResult(data.title, data.prediction, data);
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                showError('An error occurred while making the prediction: ' + error.message);
+            }
+        });
+        
+        // Bulk prediction
+        document.getElementById('predictBulkBtn').addEventListener('click', async function() {
+            const titlesText = document.getElementById('bulkTitles').value.trim();
+            
+            if (!titlesText) {
+                showBulkError('Please enter at least one video title');
+                return;
+            }
+            
+            // Split titles by newline and filter out empty lines
+            const titles = titlesText.split('\n').filter(title => title.trim() !== '');
+            
+            if (titles.length === 0) {
+                showBulkError('Please enter at least one valid video title');
+                return;
+            }
+            
+            // Show loading, hide results
+            document.getElementById('bulkLoading').style.display = 'block';
+            document.getElementById('bulkResults').innerHTML = '';
+            document.getElementById('bulkResultError').style.display = 'none';
+            
+            try {
+                const response = await fetch('/predict_bulk', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ titles: titles })
+                });
+                
+                const data = await response.json();
+                
+                // Hide loading
+                document.getElementById('bulkLoading').style.display = 'none';
+                
+                if (data.error) {
+                    showBulkError(data.error);
+                } else {
+                    showBulkResults(data.results);
+                }
+            } catch (error) {
+                document.getElementById('bulkLoading').style.display = 'none';
+                showBulkError('An error occurred while making the predictions: ' + error.message);
+            }
+        });
+        
+        function showResult(title, viewCount, data) {
+            document.getElementById('resultTitle').textContent = title;
+            document.getElementById('viewCount').textContent = viewCount.toLocaleString();
+            
+            // Update details
+            if (data.confidence) {
+                document.getElementById('confidenceLevel').textContent = data.confidence;
+            }
+            if (data.percentile !== undefined) {
+                document.getElementById('percentileValue').textContent = data.percentile + '%';
+            }
+            if (data.key_words && data.key_words.length > 0) {
+                document.getElementById('keyWordsCount').textContent = data.key_words.length + ' words';
+            } else {
+                document.getElementById('keyWordsCount').textContent = '0 words';
+            }
+            
+            // Update explanation
+            if (data.explanation) {
+                document.getElementById('explanationText').innerHTML = data.explanation;
+            }
+            
+            document.getElementById('resultSuccess').style.display = 'block';
+        }
+        
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('resultError').style.display = 'block';
+        }
+        
+        function showBulkResults(results) {
+            const resultsContainer = document.getElementById('bulkResults');
+            resultsContainer.innerHTML = '';
+            
+            if (results.length === 0) {
+                resultsContainer.innerHTML = '<p>No results to display</p>';
+                return;
+            }
+            
+            const table = document.createElement('table');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Video Title</th>
+                        <th>Predicted Views</th>
+                        <th>Percentile</th>
+                        <th>Keywords</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            `;
+            
+            const tbody = table.querySelector('tbody');
+            
+            results.forEach((result, index) => {
+                const row = document.createElement('tr');
+                
+                // Determine percentile class
+                let percentileClass = 'percentile-low';
+                if (result.percentile >= 70) {
+                    percentileClass = 'percentile-good';
+                } else if (result.percentile >= 40) {
+                    percentileClass = 'percentile-average';
+                }
+                
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${result.title}</td>
+                    <td>${result.prediction.toLocaleString()}</td>
+                    <td class="${percentileClass}">${result.percentile}%</td>
+                    <td>${result.key_words_count} words</td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            resultsContainer.appendChild(table);
+        }
+        
+        function showBulkError(message) {
+            document.getElementById('bulkErrorMessage').textContent = message;
+            document.getElementById('bulkResultError').style.display = 'block';
+        }
+        
+        // Automatic analytics functions
+        async function loadAutoAnalytics() {
+            try {
+                const response = await fetch('/analytics');
+                const data = await response.json();
+                
+                if (!data.error) {
+                    showAutoAnalytics(data);
+                }
+            } catch (error) {
+                console.error('Error loading automatic analytics:', error);
+            }
+        }
+        
+        function showAutoAnalytics(data) {
+            // Update stats
+            document.getElementById('autoModelName').textContent = data.model_name;
+            document.getElementById('autoRmseValue').textContent = Math.round(data.rmse).toLocaleString();
+            document.getElementById('autoR2Value').textContent = data.r2.toFixed(4);
+            
+            // Update model comparison table
+            const tableBody = document.querySelector('#autoModelComparisonTable tbody');
+            tableBody.innerHTML = '';
+            
+            data.model_comparison.forEach(model => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${model.name}</td>
+                    <td>${Math.round(model.rmse).toLocaleString()}</td>
+                    <td>${model.r2.toFixed(4)}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // Update dataset statistics if available
+            if (data.dataset_stats) {
+                // Remove existing dataset stats container if it exists
+                const existingContainer = document.querySelector('.dataset-stats-container');
+                if (existingContainer) {
+                    existingContainer.remove();
+                }
+                
+                // Create new dataset stats container
+                const datasetStatsContainer = document.createElement('div');
+                datasetStatsContainer.className = 'dataset-stats-container';
+                datasetStatsContainer.innerHTML = `
+                    <h4>Dataset Statistics</h4>
+                    <div class="analytics-container">
+                        <div class="stats-container">
+                            <div class="stat-card">
+                                <div class="stat-value">${data.dataset_stats.total_videos.toLocaleString()}</div>
+                                <div class="stat-label">Total Videos</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${data.dataset_stats.min_views.toLocaleString()}</div>
+                                <div class="stat-label">Min Views</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${data.dataset_stats.max_views.toLocaleString()}</div>
+                                <div class="stat-label">Max Views</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${Math.round(data.dataset_stats.mean_views).toLocaleString()}</div>
+                                <div class="stat-label">Mean Views</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Add dataset stats after the model comparison table
+                const autoAnalytics = document.getElementById('autoAnalytics');
+                autoAnalytics.appendChild(datasetStatsContainer);
+            }
+        }
+        
+        // Analytics tab functions
+        async function loadAnalytics() {
+            // Show loading, hide results
+            document.getElementById('analyticsLoading').style.display = 'block';
+            document.getElementById('analyticsContent').style.display = 'none';
+            document.getElementById('analyticsError').style.display = 'none';
+            
+            try {
+                const response = await fetch('/analytics');
+                const data = await response.json();
+                
+                // Hide loading
+                document.getElementById('analyticsLoading').style.display = 'none';
+                
+                if (data.error) {
+                    showAnalyticsError(data.error);
+                } else {
+                    showAnalytics(data);
+                }
+            } catch (error) {
+                document.getElementById('analyticsLoading').style.display = 'none';
+                showAnalyticsError('An error occurred while loading analytics: ' + error.message);
+            }
+        }
+        
+        function showAnalytics(data) {
+            // Update stats
+            document.getElementById('modelName').textContent = data.model_name;
+            document.getElementById('rmseValue').textContent = Math.round(data.rmse).toLocaleString();
+            document.getElementById('r2Value').textContent = data.r2.toFixed(4);
+            
+            // Update model comparison table
+            const tableBody = document.querySelector('#modelComparisonTable tbody');
+            tableBody.innerHTML = '';
+            
+            data.model_comparison.forEach(model => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${model.name}</td>
+                    <td>${Math.round(model.rmse).toLocaleString()}</td>
+                    <td>${model.r2.toFixed(4)}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // Show content
+            document.getElementById('analyticsContent').style.display = 'block';
+        }
+
+        function showAnalyticsError(message) {
+            document.getElementById('analyticsErrorMessage').textContent = message;
+            document.getElementById('analyticsError').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
